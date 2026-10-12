@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Simulador de conducción autónoma con Algoritmos Genéticos y Redes Neuronales en el navegador. Vanilla JS + HTML5 Canvas 2D." />
+  <title>Autonomous Car AI Sim — Genetic Neural Driving</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!--           CABECERA DE LA APLICACIÓN         -->
+  <!-- ═══════════════════════════════════════════ -->
+  <header id="app-header">
+    <div id="header-brand">
+      <span class="brand-icon" aria-hidden="true">🤖</span>
+      <h1>Autonomous Car <span class="brand-accent">AI Sim</span></h1>
+    </div>
+    <div id="header-meta">
+      <span id="fps-counter" class="mono-badge" aria-label="Fotogramas por segundo">60 FPS</span>
+      <span id="sim-speed-badge" class="mono-badge speed-badge" aria-label="Velocidad de simulación">1×</span>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!--               CONTENIDO PRINCIPAL           -->
+  <!-- ═══════════════════════════════════════════ -->
+  <main id="app-main">
+
+    <!-- ─── PANEL IZQUIERDO: HUD de Evolución ─── -->
+    <aside id="panel-left" class="glass-panel" aria-label="Panel de métricas evolutivas">
+
+      <section id="section-generation" class="hud-section">
+        <h2 class="hud-title">⚡ Evolución</h2>
+        <div class="metric-grid">
+          <div class="metric-card">
+            <span class="metric-label">Generación</span>
+            <span id="stat-generation" class="metric-value mono" aria-live="polite">1</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Vivos</span>
+            <span id="stat-alive" class="metric-value mono alive-color" aria-live="polite">100</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Muertos</span>
+            <span id="stat-dead" class="metric-value mono dead-color" aria-live="polite">0</span>
+          </div>
+          <div class="metric-card metric-wide">
+            <span class="metric-label">Mejor Fitness</span>
+            <span id="stat-best-fitness" class="metric-value mono accent-color" aria-live="polite">0.00</span>
+          </div>
+          <div class="metric-card metric-wide">
+            <span class="metric-label">Fitness Promedio</span>
+            <span id="stat-avg-fitness" class="metric-value mono" aria-live="polite">0.00</span>
+          </div>
+        </div>
+      </section>
+
+      <hr class="panel-divider" />
+
+      <!-- ─── Controles de Simulación ─── -->
+      <section id="section-controls" class="hud-section">
+        <h2 class="hud-title">🎛️ Controles</h2>
+
+        <div id="btn-group-sim" class="btn-group" role="group" aria-label="Control de simulación">
+          <button id="btn-start-pause" class="btn btn-primary" aria-pressed="false">▶ Iniciar</button>
+          <button id="btn-next-gen" class="btn btn-secondary" disabled>⏭ Nueva Gen.</button>
+        </div>
+
+        <div id="speed-selector" class="speed-selector" role="group" aria-label="Velocidad de simulación">
+          <span class="control-label">Velocidad</span>
+          <div class="speed-btns">
+            <button class="btn-speed active" data-speed="1" aria-pressed="true">1×</button>
+            <button class="btn-speed" data-speed="2" aria-pressed="false">2×</button>
+            <button class="btn-speed" data-speed="5" aria-pressed="false">5×</button>
+            <button class="btn-speed" data-speed="10" aria-pressed="false">10×</button>
+          </div>
+        </div>
+
+        <div id="population-control" class="slider-control">
+          <label for="input-population" class="control-label">Población: <span id="population-value" class="mono">100</span></label>
+          <input type="range" id="input-population" min="20" max="200" step="10" value="100" aria-label="Tamaño de población" />
+        </div>
+
+        <div id="mutation-control" class="slider-control">
+          <label for="input-mutation" class="control-label">Mutación: <span id="mutation-value" class="mono">10%</span></label>
+          <input type="range" id="input-mutation" min="1" max="50" step="1" value="10" aria-label="Tasa de mutación" />
+        </div>
+      </section>
+
+      <hr class="panel-divider" />
+
+      <!-- ─── Selector de Pistas ─── -->
+      <section id="section-tracks" class="hud-section">
+        <h2 class="hud-title">🛤️ Pistas</h2>
+        <div id="track-selector" class="btn-group-vertical" role="group" aria-label="Selección de pista">
+          <button class="btn-track active" data-track="oval" id="btn-track-oval">🏁 Oval</button>
+          <button class="btn-track" data-track="chicane" id="btn-track-chicane">🔀 Chicanes</button>
+          <button class="btn-track" data-track="city" id="btn-track-city">🏙️ Urbana</button>
+        </div>
+        <button id="btn-toggle-editor" class="btn btn-outline" style="margin-top:0.75rem">✏️ Editor de Pista</button>
+      </section>
+
+      <hr class="panel-divider" />
+
+      <!-- ─── Opciones de Visualización ─── -->
+      <section id="section-view" class="hud-section">
+        <h2 class="hud-title">👁️ Visualización</h2>
+        <label class="toggle-row" for="toggle-rays">
+          <span>Rayos sensores</span>
+          <input type="checkbox" id="toggle-rays" checked aria-label="Mostrar rayos sensores" />
+          <span class="toggle-slider"></span>
+        </label>
+        <label class="toggle-row" for="toggle-best-only">
+          <span>Solo el mejor</span>
+          <input type="checkbox" id="toggle-best-only" aria-label="Mostrar solo el mejor auto" />
+          <span class="toggle-slider"></span>
+        </label>
+        <label class="toggle-row" for="toggle-follow-best">
+          <span>Cámara fija</span>
+          <input type="checkbox" id="toggle-follow-best" checked aria-label="Cámara sigue al mejor" />
+          <span class="toggle-slider"></span>
+        </label>
+      </section>
+
+    </aside>
+
+    <!-- ─── CANVAS PRINCIPAL: Pista de Simulación ─── -->
+    <section id="canvas-area" aria-label="Área de simulación">
+      <canvas id="main-canvas" aria-label="Pista de conducción autónoma">
+        Tu navegador no soporta HTML5 Canvas.
+      </canvas>
+
+      <!-- Overlay del editor de pistas -->
+      <div id="editor-overlay" class="editor-overlay hidden" role="dialog" aria-modal="true" aria-label="Editor de pistas">
+        <div class="editor-toolbar glass-panel">
+          <span class="editor-title">✏️ Editor de Pista</span>
+          <div class="editor-btns">
+            <button id="btn-editor-draw" class="btn btn-small active">Dibujar Muro</button>
+            <button id="btn-editor-erase" class="btn btn-small btn-danger">Borrar</button>
+            <button id="btn-editor-clear" class="btn btn-small btn-outline">Limpiar Todo</button>
+            <button id="btn-editor-set-start" class="btn btn-small btn-accent">📍 Inicio</button>
+            <button id="btn-editor-export" class="btn btn-small btn-outline">💾 Exportar</button>
+            <button id="btn-editor-import" class="btn btn-small btn-outline">📂 Importar</button>
+            <button id="btn-editor-close" class="btn btn-small btn-primary">✅ Usar Pista</button>
+          </div>
+          <input type="file" id="input-import-track" accept=".json" style="display:none" aria-label="Importar archivo de pista" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── PANEL DERECHO: Red Neuronal + Gráfico ─── -->
+    <aside id="panel-right" class="glass-panel" aria-label="Panel de visualización neuronal">
+
+      <section id="section-nn" class="hud-section">
+        <h2 class="hud-title">🧠 Red Neuronal (Mejor)</h2>
+        <canvas id="nn-canvas" width="220" height="200" aria-label="Visualizador de red neuronal del mejor auto"></canvas>
+        <div id="nn-legend" class="nn-legend">
+          <span class="legend-item"><span class="legend-dot positive"></span> Excitatorio</span>
+          <span class="legend-item"><span class="legend-dot negative"></span> Inhibidor</span>
+        </div>
+      </section>
+
+      <hr class="panel-divider" />
+
+      <section id="section-chart" class="hud-section">
+        <h2 class="hud-title">📈 Evolución del Fitness</h2>
+        <canvas id="chart-canvas" width="220" height="150" aria-label="Gráfico de evolución del fitness por generación"></canvas>
+        <div id="chart-legend" class="nn-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:hsl(160,80%,55%)"></span> Mejor</span>
+          <span class="legend-item"><span class="legend-dot" style="background:hsl(195,80%,55%)"></span> Promedio</span>
+        </div>
+      </section>
+
+      <hr class="panel-divider" />
+
+      <section id="section-info" class="hud-section">
+        <h2 class="hud-title">ℹ️ Controles de Teclado</h2>
+        <div class="kb-shortcuts">
+          <span class="kb-key">Space</span><span>Iniciar / Pausar</span>
+          <span class="kb-key">N</span><span>Nueva Generación</span>
+          <span class="kb-key">R</span><span>Resetear todo</span>
+          <span class="kb-key">1–4</span><span>Cambiar velocidad</span>
+          <span class="kb-key">S</span><span>Toggle rayos</span>
+        </div>
+      </section>
+
+    </aside>
+
+  </main>
+
+  <!-- ─── SCRIPTS EN ORDEN DE DEPENDENCIA (sin ES Modules para compatibilidad file://) ─── -->
+  <script src="js/neural-network.js"></script>
+  <script src="js/sensor.js"></script>
+  <script src="js/car.js"></script>
+  <script src="js/track.js"></script>
+  <script src="js/genetic-algorithm.js"></script>
+  <script src="js/visualizer.js"></script>
+  <script src="js/app.js"></script>
+
+</body>
+</html>
